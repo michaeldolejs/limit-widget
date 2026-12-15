@@ -1,0 +1,13 @@
+.DS_Store
+
+# Build output — distributed via Dropbox, not git
+dist/
+
+# Live usage state written by the app
+shared/
+
+# Secrets / logs
+.env
+.dev.vars
+logs/
+*.log

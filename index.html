@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Limit Meter</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; }
+  html.native, html.native body { background: transparent; }
+  body {
+    display: grid; place-items: center;
+    font-family: ui-rounded, -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased; color: #fff;
+    -webkit-user-select: none; cursor: default;
+  }
+  /* sized like a macOS medium widget (344 × 162 pt on this display) */
+  .widget {
+    width: 344px; height: 162px; border-radius: 23px;
+    background: rgba(22,22,24,.94);
+    box-shadow: inset 0 0 0 .5px rgba(255,255,255,.12);
+    padding: 10px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  html.native .widget, html.native.size-small .widget { width: 100vw; height: 100vh; }
+  .head {
+    display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+    color: rgba(255,255,255,.45); padding: 2px 6px 1px;
+  }
+  .head { display: none; }
+  .bar {
+    position: relative; flex: 1; border-radius: 11px; overflow: hidden;
+    background: var(--track); display: flex; align-items: center; padding: 0 12px 0 6px;
+  }
+  .fill {
+    position: absolute; inset: 0 auto 0 0; width: 0;
+    background: var(--fill);
+    transition: width 1s cubic-bezier(.2,.8,.2,1);
+  }
+  .icon { position: relative; z-index: 2; width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; flex: none; background: var(--iconbg, transparent); color: var(--iconfg); }
+  .icon svg { width: 15px; height: 15px; }
+  .label { position: relative; z-index: 2; flex: 1; height: 100%; margin-left: 6px; }
+  .layer { position: absolute; inset: 0; color: var(--text-track); }
+  .layer.on-fill { color: var(--text-fill); clip-path: inset(0 calc(100% - var(--clip, 0px)) 0 0); transition: clip-path 1s cubic-bezier(.2,.8,.2,1); }
+  .left { position: absolute; left: 0; top: 50%; transform: translateY(-50%); line-height: 1; }
+  .left { display: flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+  .pct { font-size: 16px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; min-width: 38px; }
+  .name { font-size: 11px; font-weight: 600; opacity: .7; letter-spacing: .01em; }
+  .reset { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--reset, inherit); }
+  .layer.on-fill .reset { color: var(--text-fill); }
+  .bar.hidden { display: none; }
+
+  /* small square (like the native small widget, 163 × 163 pt) */
+  html.size-small .widget { width: 163px; height: 163px; padding: 8px; gap: 4px; border-radius: 22px; }
+  html.size-small .bar { border-radius: 8px; padding: 0 8px 0 4px; }
+  html.size-small .icon { width: 17px; height: 17px; border-radius: 5px; }
+  html.size-small .icon svg { width: 11px; height: 11px; }
+  html.size-small .label { margin-left: 5px; }
+  html.size-small .left { gap: 5px; }
+  html.size-small .pct { font-size: 13px; min-width: 30px; }
+  html.size-small .name-long { display: none; }
+  html.size-small .name-short { display: inline; }
+  html.size-small .name { font-size: 10px; }
+  html.size-small .reset { font-size: 12px; }
+  html.size-small .bar.empty .reset { font-size: 0; }
+  html.size-small .bar.empty .reset::after { content: '…'; font-size: 12px; }
+  .name-short { display: none; }
+
+  /* large */
+  html.size-large .widget { height: 343px; padding: 12px; gap: 7px; }
+  html.size-large .head { display: flex; }
+  html.size-large .bar { border-radius: 15px; padding: 0 14px 0 8px; }
+  html.size-large .icon { width: 32px; height: 32px; border-radius: 10px; }
+  html.size-large .icon svg { width: 21px; height: 21px; }
+  html.size-large .label { margin-left: 10px; }
+  html.size-large .left { flex-direction: column; align-items: flex-start; gap: 3px; }
+  html.size-large .pct { font-size: 22px; }
+  html.size-large .reset { font-size: 20px; }
+  html.native .widget { height: 100vh; }
+
+  .bar.empty .pct { opacity: .4; }
+  .bar.empty .reset { font-size: 11px; font-weight: 600; opacity: .5; }
+</style>
+</head>
+<body>
+
+<div class="widget">
+  <div class="head"><span id="title"></span><span id="updated"></span></div>
+  <div id="bars" style="display:contents"></div>
+</div>
+
+<script>
+if (window.__NATIVE__) document.documentElement.classList.add('native');
+// UI language = system language (Czech or English)
+const CS = (window.__LANG__ || navigator.language || 'en').toLowerCase().startsWith('cs');
+const T = (en, cs) => CS ? cs : en;
+document.documentElement.lang = CS ? 'cs' : 'en';
+
+// Generic glyphs (no brand logos)
+const GLYPHS = {
+  burst: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.5v6M12 15.5v6M2.5 12h6M15.5 12h6M5.3 5.3l4.2 4.2M14.5 14.5l4.2 4.2M5.3 18.7l4.2-4.2M14.5 9.5l4.2-4.2"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M5.6 18.4L18.4 5.6"/></svg>',
+  knot:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M4.6 7.75l14.8 8.5M4.6 16.25l14.8-8.5"/></svg>',
+};
+
+// Only the tools in use: Claude Code + Codex (5-hour and weekly window), Antigravity (Gemini model quota).
+const BARS = [
+  { id: 'claude-5h', short: '5 h', name: 'Claude · 5 h',   glyph: 'burst', fill: '#d9694a', track: '#3b221b', textFill: '#1a0c07', textTrack: '#f3d2c7', reset: '#e8a28c', iconfg: '#fff' },
+  { id: 'claude-7d', short: T('week', 'týden'), name: T('Claude · week', 'Claude · týden'), glyph: 'burst', fill: '#d9694a', track: '#3b221b', textFill: '#1a0c07', textTrack: '#f3d2c7', reset: '#e8a28c', iconfg: '#fff' },
+  { id: 'codex-5h', short: '5 h',  name: 'Codex · 5 h',    glyph: 'knot',  fill: '#ffffff', track: '#3a3a3c', textFill: '#000',    textTrack: '#fff',    reset: '#fff',    iconfg: '#fff', iconbg: '#000' },
+  { id: 'codex-7d', short: T('week', 'týden'),  name: T('Codex · week', 'Codex · týden'),  glyph: 'knot',  fill: '#ffffff', track: '#3a3a3c', textFill: '#000',    textTrack: '#fff',    reset: '#fff',    iconfg: '#fff', iconbg: '#000' },
+  { id: 'agy-gemini', short: 'Gemini', name: 'Antigravity · Gemini', glyph: 'spark', fill: '#2f49e6', track: '#1a2152', textFill: '#fff', textTrack: '#fff', reset: '#8f9cf2', iconfg: '#fff' },
+];
+
+let data = {};   // id -> { pct, resetAt (ms), updated (ms) }
+
+function fmt(ms) {
+  if (ms <= 0) return T('now', 'teď');
+  const m = Math.round(ms / 60000);
+  if (m < 60) return m + 'm';
+  const h = Math.round(m / 60);
+  if (h < 24) return h + 'h';
+  return Math.round(h / 24) + 'd';
+}
+
+document.getElementById('title').textContent = T('Limits', 'Limity');
+const wrap = document.getElementById('bars');
+BARS.forEach(b => {
+  const el = document.createElement('div');
+  el.className = 'bar empty'; el.id = b.id;
+  el.style.cssText = `--fill:${b.fill};--track:${b.track};--text-fill:${b.textFill};--text-track:${b.textTrack};--reset:${b.reset};--iconfg:${b.iconfg};--iconbg:${b.iconbg || 'transparent'}`;
+  const layer = cls => `<div class="layer ${cls}"><div class="left"><span class="pct">—</span><span class="name name-long">${b.name}</span><span class="name name-short">${b.short}</span></div><span class="reset"></span></div>`;
+  el.innerHTML = `<div class="fill"></div><div class="icon">${GLYPHS[b.glyph]}</div><div class="label">${layer('')}${layer('on-fill')}</div>`;
+  wrap.appendChild(el);
+});
+
+function draw() {
+  let newest = 0;
+  BARS.forEach(b => {
+    const el = document.getElementById(b.id), d = data[b.id] || {};
+    const has = typeof d.pct === 'number';
+    const pct = has ? Math.max(0, Math.min(100, d.pct)) : 0;
+    el.classList.toggle('empty', !has);
+    el.querySelectorAll('.pct').forEach(s => s.textContent = has ? Math.round(pct) + '%' : '—');
+    el.querySelectorAll('.reset').forEach(s => s.textContent =
+      !has ? T('waiting for data', 'čeká na data') : d.resetAt ? fmt(d.resetAt - Date.now()) : '');
+    const w = el.clientWidth * pct / 100;
+    el.querySelector('.fill').style.width = w + 'px';
+    el.querySelector('.on-fill').style.setProperty('--clip', Math.max(0, w - el.querySelector('.label').offsetLeft) + 'px');
+    if (d.updated > newest) newest = d.updated;
+  });
+  document.getElementById('updated').textContent = newest
+    ? new Date(newest).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+// called by the Mac app every minute
+window.setData = arr => { data = {}; arr.forEach(x => data[x.id] = x); draw(); };
+// called by the Mac app: size = small | medium | large, hidden = bar ids to hide
+window.setLayout = (size, hidden) => {
+  const h = document.documentElement;
+  h.classList.remove('size-small', 'size-medium', 'size-large');
+  h.classList.add('size-' + size);
+  BARS.forEach(b => document.getElementById(b.id).classList.toggle('hidden', hidden.includes(b.id)));
+  requestAnimationFrame(draw);
+};
+window.addEventListener('resize', () => requestAnimationFrame(draw));
+// in a browser: ?size=small|medium|large
+setLayout(new URLSearchParams(location.search).get('size') || 'medium', []);
+setInterval(draw, 30e3);
+draw();
+</script>
+</body>
+</html>
