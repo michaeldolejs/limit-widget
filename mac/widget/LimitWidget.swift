@@ -4,8 +4,6 @@ import SwiftUI
 // Native macOS widget (Edit Widgets gallery). It runs sandboxed, so it only reads the
 // file the Limit Meter app writes: ~/Library/Application Support/LimitMeter/bars.json
 
-let isCS = (Locale.preferredLanguages.first ?? "en").lowercased().hasPrefix("cs")
-func L(_ en: String, _ cs: String) -> String { isCS ? cs : en }
 
 struct Bar: Decodable, Hashable {
     let id: String
@@ -47,7 +45,7 @@ func loadBars() -> [Bar] {
 
 func fmt(_ ms: Double, from now: Date) -> String {
     let s = ms / 1000 - now.timeIntervalSince1970
-    if s <= 0 { return L("now", "teď") }
+    if s <= 0 { return "now" }
     let m = Int((s / 60).rounded())
     if m < 60 { return "\(m)m" }
     let h = Int((Double(m) / 60).rounded())
@@ -65,7 +63,7 @@ struct Entry: TimelineEntry {
 struct Provider: TimelineProvider {
     static let sample = [
         Bar(id: "claude-5h", name: "Claude · 5 h", short: "5 h", pct: 39, resetAt: (Date().timeIntervalSince1970 + 7200) * 1000),
-        Bar(id: "codex-7d", name: L("Codex · week", "Codex · týden"), short: L("week", "týden"), pct: 12, resetAt: (Date().timeIntervalSince1970 + 86400 * 5) * 1000),
+        Bar(id: "codex-7d", name: "Codex · week", short: "week", pct: 12, resetAt: (Date().timeIntervalSince1970 + 86400 * 5) * 1000),
         Bar(id: "agy-gemini", name: "Antigravity · Gemini", short: "Gemini", pct: 4, resetAt: (Date().timeIntervalSince1970 + 86400 * 6) * 1000),
     ]
     func placeholder(in context: Context) -> Entry { Entry(date: Date(), bars: Self.sample) }
@@ -155,7 +153,7 @@ struct LimitView: View {
             if entry.bars.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "chart.bar.fill").font(.title2)
-                    Text(L("Open the Limit Meter app", "Spusť aplikaci Limit Meter")).font(.caption).multilineTextAlignment(.center)
+                    Text("Open the Limit Meter app").font(.caption).multilineTextAlignment(.center)
                 }.foregroundStyle(.secondary)
             } else {
                 VStack(spacing: m.gap) {
@@ -172,7 +170,7 @@ struct LimitWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LimitMeter", provider: Provider()) { LimitView(entry: $0) }
             .configurationDisplayName("Limit Meter")
-            .description(L("Usage limits of Claude, Codex and Antigravity.", "Využití limitů Claude, Codex a Antigravity."))
+            .description("Usage limits of Claude, Codex and Antigravity.")
             .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
             .contentMarginsDisabled()
     }

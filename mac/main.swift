@@ -12,16 +12,13 @@ import WidgetKit
 
 let kFrame = "limit-meter-origin-v2"
 
-// UI language = first system language; Czech or English (default)
-let isCS = (Locale.preferredLanguages.first ?? "en").lowercased().hasPrefix("cs")
-func L(_ en: String, _ cs: String) -> String { isCS ? cs : en }
 // sizes match the native macOS widgets on this display: small square, medium, large
 let sizes: [(id: String, title: String, width: CGFloat, height: CGFloat)] = [
-    ("small", L("Small", "Malá"), 163, 163), ("medium", L("Medium", "Střední"), 344, 162), ("large", L("Large", "Velká"), 344, 343),
+    ("small", "Small", 163, 163), ("medium", "Medium", 344, 162), ("large", "Large", 344, 343),
 ]
 let barIds: [(id: String, title: String)] = [
-    ("claude-5h", "Claude · 5 h"), ("claude-7d", L("Claude · week", "Claude · týden")),
-    ("codex-5h", "Codex · 5 h"), ("codex-7d", L("Codex · week", "Codex · týden")),
+    ("claude-5h", "Claude · 5 h"), ("claude-7d", "Claude · week"),
+    ("codex-5h", "Codex · 5 h"), ("codex-7d", "Codex · week"),
     ("agy-gemini", "Antigravity · Gemini"),
 ]
 var sizeId: String {
@@ -301,7 +298,7 @@ func buildNumber(_ b: Bundle?) -> Int { Int(b?.object(forInfoDictionaryKey: "CFB
 // MARK: native widget (Edit Widgets gallery)
 // The widget is sandboxed; it may only read ~/Library/Application Support/LimitMeter/.
 
-let shortNames = ["claude-5h": "5 h", "claude-7d": L("week", "týden"), "codex-5h": "5 h", "codex-7d": L("week", "týden"), "agy-gemini": "Gemini"]
+let shortNames = ["claude-5h": "5 h", "claude-7d": "week", "codex-5h": "5 h", "codex-7d": "week", "agy-gemini": "Gemini"]
 var lastWidgetJSON = Data()
 
 func writeWidgetData(_ bars: [[String: Any]]) {
@@ -351,16 +348,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
 
     func applicationDidFinishLaunching(_ n: Notification) {
         if let src = sourcePath(), Bundle.main.bundleURL.deletingLastPathComponent().path == src,
-           FileManager.default.fileExists(atPath: src + "/Nainstalovat.command") {
+           FileManager.default.fileExists(atPath: src + "/Install.command") {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            p.arguments = [src + "/Nainstalovat.command"]
+            p.arguments = [src + "/Install.command"]
             try? p.run()
             NSApp.terminate(nil)
             return
         }
         let cfg = WKWebViewConfiguration()
-        cfg.userContentController.addUserScript(WKUserScript(source: "window.__NATIVE__ = true; window.__LANG__ = '\(isCS ? "cs" : "en")';", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        cfg.userContentController.addUserScript(WKUserScript(source: "window.__NATIVE__ = true; window.__LANG__ = 'en';", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = DragWebView(frame: NSRect(origin: .zero, size: size), configuration: cfg)
         web.setValue(false, forKey: "drawsBackground")
         web.autoresizingMask = [.width, .height]
@@ -432,7 +429,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     func checkForUpdate() {
         guard let src = sourcePath() else { return }
         let srcApp = Bundle(path: src + "/Limit Meter.app")
-        let installer = src + "/Nainstalovat.command"
+        let installer = src + "/Install.command"
         guard buildNumber(srcApp) > buildNumber(Bundle.main), FileManager.default.fileExists(atPath: installer) else { return }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/zsh")
@@ -447,10 +444,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
            !cur.contains("statusline.sh") || !(cur.lowercased().contains("limit")) {
             NSApp.activate(ignoringOtherApps: true)
             let a = NSAlert()
-            a.messageText = L("Claude Code already has its own status line", "Claude Code už má vlastní stavový řádek")
-            a.informativeText = L("Replace it with the Limit Meter status line? The original settings are backed up to settings.json.bak-limit-meter.",
-                                  "Nahradit ho stavovým řádkem Limit Meter? Původní nastavení se zálohuje do settings.json.bak-limit-meter.") + "\n\n\(cur)"
-            a.addButton(withTitle: L("Replace", "Nahradit")); a.addButton(withTitle: L("Cancel", "Zrušit"))
+            a.messageText = "Claude Code already has its own status line"
+            a.informativeText = "Replace it with the Limit Meter status line? The original settings are backed up to settings.json.bak-limit-meter." + "\n\n\(cur)"
+            a.addButton(withTitle: "Replace"); a.addButton(withTitle: "Cancel")
             guard a.runModal() == .alertFirstButtonReturn else { return }
         }
         let fm = FileManager.default
@@ -496,24 +492,24 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             m.addItem(i)
         }
         m.autoenablesItems = false
-        header(L("Size", "Velikost"))
+        header("Size")
         for s in sizes { item(s.title, #selector(pickSize), s.id, on: s.id == sizeId) }
         m.addItem(.separator())
-        header(L("Show", "Zobrazit"))
+        header("Show")
         for b in barIds { item(b.title, #selector(toggleBar), b.id, on: !hiddenBars.contains(b.id)) }
         m.addItem(.separator())
-        item(L("Floating window on desktop", "Plovoucí okno na ploše"), #selector(toggleFloating), on: showFloating)
-        item(L("Refresh data", "Obnovit data"), #selector(refreshNow))
-        item(L("Move widget back", "Vrátit widget na místo"), #selector(resetPosition))
+        item("Floating window on desktop", #selector(toggleFloating), on: showFloating)
+        item("Refresh data", #selector(refreshNow))
+        item("Move widget back", #selector(resetPosition))
         if claudeConnected() {
-            let i = NSMenuItem(title: L("Claude Code connected", "Claude Code je napojený"), action: nil, keyEquivalent: ""); i.state = .on; i.isEnabled = false
+            let i = NSMenuItem(title: "Claude Code connected", action: nil, keyEquivalent: ""); i.state = .on; i.isEnabled = false
             m.addItem(i)
         } else {
-            item(L("Connect Claude Code…", "Napojit Claude Code…"), #selector(connectClaude))
+            item("Connect Claude Code…", #selector(connectClaude))
         }
-        item(L("Open at login", "Spouštět po přihlášení"), #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
+        item("Open at login", #selector(toggleLogin), on: SMAppService.mainApp.status == .enabled)
         m.addItem(.separator())
-        m.addItem(withTitle: L("Quit Limit Meter", "Ukončit Limit Meter"), action: #selector(NSApp.terminate(_:)), keyEquivalent: "")
+        m.addItem(withTitle: "Quit Limit Meter", action: #selector(NSApp.terminate(_:)), keyEquivalent: "")
         return m
     }
 

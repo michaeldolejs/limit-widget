@@ -27,8 +27,4 @@ killall chronod 2>/dev/null    # widget service restarts on its own and re-reads
 defaults write local.limitmeter limit-meter-source "$SRC"   # where to look for updates
 
 open "$DEST" 2>/dev/null || nohup "$DEST/Contents/MacOS/LimitMeter" >/dev/null 2>&1 &
-if defaults read -g AppleLanguages 2>/dev/null | sed -n 2p | grep -q '"\{0,1\}cs'; then
-  echo "Limit Meter je nainstalovaný: $DEST"
-else
-  echo "Limit Meter is installed: $DEST"
-fi
+echo "Limit Meter is installed: $DEST"

@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Builds a universal (Apple Silicon + Intel) "Limit Meter.app" into ../dist
-# and installs it on this Mac. Other Macs: double-click dist/Nainstalovat.command once;
+# and installs it on this Mac. Other Macs: double-click dist/Install.command once;
 # after that they update themselves whenever a new build lands in dist (e.g. via Dropbox).
 set -e
 cd "$(dirname "$0")"
@@ -23,7 +23,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>en</string><string>cs</string></array>
+  <key>CFBundleLocalizations</key><array><string>en</string></array>
   <key>CFBundleName</key><string>Limit Meter</string>
   <key>CFBundleIdentifier</key><string>local.limitmeter</string>
   <key>CFBundleExecutable</key><string>LimitMeter</string>
@@ -51,7 +51,7 @@ cat > "$APPEX/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>CFBundleDevelopmentRegion</key><string>en</string>
-  <key>CFBundleLocalizations</key><array><string>en</string><string>cs</string></array>
+  <key>CFBundleLocalizations</key><array><string>en</string></array>
   <key>CFBundleName</key><string>LimitWidget</string>
   <key>CFBundleDisplayName</key><string>Limit Meter</string>
   <key>CFBundleIdentifier</key><string>local.limitmeter.widget</string>
@@ -69,6 +69,8 @@ xattr -cr "$APP"
 codesign --force --sign - --entitlements widget/LimitWidget.entitlements "$APPEX"
 codesign --force --sign - "$APP"
 
-cp Nainstalovat.command "$DIST/" && chmod +x "$DIST/Nainstalovat.command"
+cp Install.command "$DIST/" && chmod +x "$DIST/Install.command"
+# transition: older installed builds on other Macs still look for the old installer name
+cp Install.command "$DIST/Nainstalovat.command" && chmod +x "$DIST/Nainstalovat.command"
 echo "Build $BUILD → $DIST"
-zsh "$DIST/Nainstalovat.command"
+zsh "$DIST/Install.command"

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="cs">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -92,10 +92,7 @@
 
 <script>
 if (window.__NATIVE__) document.documentElement.classList.add('native');
-// UI language = system language (Czech or English)
-const CS = (window.__LANG__ || navigator.language || 'en').toLowerCase().startsWith('cs');
-const T = (en, cs) => CS ? cs : en;
-document.documentElement.lang = CS ? 'cs' : 'en';
+
 
 // Generic glyphs (no brand logos)
 const GLYPHS = {
@@ -107,16 +104,16 @@ const GLYPHS = {
 // Only the tools in use: Claude Code + Codex (5-hour and weekly window), Antigravity (Gemini model quota).
 const BARS = [
   { id: 'claude-5h', short: '5 h', name: 'Claude · 5 h',   glyph: 'burst', fill: '#d9694a', track: '#3b221b', textFill: '#1a0c07', textTrack: '#f3d2c7', reset: '#e8a28c', iconfg: '#fff' },
-  { id: 'claude-7d', short: T('week', 'týden'), name: T('Claude · week', 'Claude · týden'), glyph: 'burst', fill: '#d9694a', track: '#3b221b', textFill: '#1a0c07', textTrack: '#f3d2c7', reset: '#e8a28c', iconfg: '#fff' },
+  { id: 'claude-7d', short: 'week', name: 'Claude · week', glyph: 'burst', fill: '#d9694a', track: '#3b221b', textFill: '#1a0c07', textTrack: '#f3d2c7', reset: '#e8a28c', iconfg: '#fff' },
   { id: 'codex-5h', short: '5 h',  name: 'Codex · 5 h',    glyph: 'knot',  fill: '#ffffff', track: '#3a3a3c', textFill: '#000',    textTrack: '#fff',    reset: '#fff',    iconfg: '#fff', iconbg: '#000' },
-  { id: 'codex-7d', short: T('week', 'týden'),  name: T('Codex · week', 'Codex · týden'),  glyph: 'knot',  fill: '#ffffff', track: '#3a3a3c', textFill: '#000',    textTrack: '#fff',    reset: '#fff',    iconfg: '#fff', iconbg: '#000' },
+  { id: 'codex-7d', short: 'week',  name: 'Codex · week',  glyph: 'knot',  fill: '#ffffff', track: '#3a3a3c', textFill: '#000',    textTrack: '#fff',    reset: '#fff',    iconfg: '#fff', iconbg: '#000' },
   { id: 'agy-gemini', short: 'Gemini', name: 'Antigravity · Gemini', glyph: 'spark', fill: '#2f49e6', track: '#1a2152', textFill: '#fff', textTrack: '#fff', reset: '#8f9cf2', iconfg: '#fff' },
 ];
 
 let data = {};   // id -> { pct, resetAt (ms), updated (ms) }
 
 function fmt(ms) {
-  if (ms <= 0) return T('now', 'teď');
+  if (ms <= 0) return 'now';
   const m = Math.round(ms / 60000);
   if (m < 60) return m + 'm';
   const h = Math.round(m / 60);
@@ -124,7 +121,7 @@ function fmt(ms) {
   return Math.round(h / 24) + 'd';
 }
 
-document.getElementById('title').textContent = T('Limits', 'Limity');
+document.getElementById('title').textContent = 'Limits';
 const wrap = document.getElementById('bars');
 BARS.forEach(b => {
   const el = document.createElement('div');
@@ -144,7 +141,7 @@ function draw() {
     el.classList.toggle('empty', !has);
     el.querySelectorAll('.pct').forEach(s => s.textContent = has ? Math.round(pct) + '%' : '—');
     el.querySelectorAll('.reset').forEach(s => s.textContent =
-      !has ? T('waiting for data', 'čeká na data') : d.resetAt ? fmt(d.resetAt - Date.now()) : '');
+      !has ? 'waiting for data' : d.resetAt ? fmt(d.resetAt - Date.now()) : '');
     const w = el.clientWidth * pct / 100;
     el.querySelector('.fill').style.width = w + 'px';
     el.querySelector('.on-fill').style.setProperty('--clip', Math.max(0, w - el.querySelector('.label').offsetLeft) + 'px');
