@@ -1,4 +1,4 @@
-![Limit Meter](docs/cover.png)
+![Limit Meter](docs/preview.png)
 
 # Limit Meter
 
