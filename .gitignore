@@ -11,3 +11,6 @@ shared/
 .dev.vars
 logs/
 *.log
+
+# GitHub release build output
+release/

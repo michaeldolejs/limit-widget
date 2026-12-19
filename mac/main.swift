@@ -112,6 +112,7 @@ func antigravityBars() -> [[String: Any]] {
 
 /// Folder with the shared build (…/Limit-widget/dist). Found even when the installer never ran on this Mac.
 func sourcePath() -> String? {
+    if ReleaseCheck.repo != nil { return nil }   // a copy from GitHub Releases updates through GitHub, not Dropbox
     let fm = FileManager.default, d = UserDefaults.standard
     func ok(_ p: String) -> Bool { fm.fileExists(atPath: p + "/Limit Meter.app") }
     if let s = d.string(forKey: "limit-meter-source"), ok(s) { return s }
@@ -384,6 +385,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
             try? SMAppService.mainApp.register()
         }
         buildMenu()
+        ReleaseCheck.start()
     }
 
     func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {

@@ -9,7 +9,15 @@ Your Claude Code, Codex and Antigravity usage limits on the macOS desktop: how m
 - Small, medium and large sizes. You choose which bars to show.
 - The UI is in English.
 
-## Install
+## Download
+
+**[Download the latest Limit Meter (DMG)](https://github.com/michaeldolejs/limit-widget/releases/latest)**, open it and drag Limit Meter into Applications. Requires macOS 13 or later (the native widget needs macOS 14), Apple Silicon or Intel.
+
+Limit Meter isn't signed with an Apple Developer ID, so macOS blocks the first launch. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**.
+
+When a new version comes out, Limit Meter tells you and offers the download.
+
+## Build from source
 
 Requires macOS 13 or later (the native widget needs macOS 14) and Apple's Command Line Tools.
 
