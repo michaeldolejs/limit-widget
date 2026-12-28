@@ -63,12 +63,17 @@ func bar(_ id: String, pct: Double?, reset: Double?, updated: Double?) -> [Strin
     return b
 }
 
-/// A window whose reset time has passed is back to 0 %.
+/// A window whose reset time has passed is back to 0 %, but only while the measurement is recent.
+/// Older than a day we simply do not know, so the bar shows "—" instead of a made-up 0 %.
 func normalized(_ bars: [[String: Any]]) -> [[String: Any]] {
     let now = Date().timeIntervalSince1970 * 1000
     return bars.map { b in
         var b = b
-        if let r = num(b["resetAt"]), r < now { b["pct"] = 0; b["resetAt"] = nil }
+        let reset = num(b["resetAt"])
+        if reset == nil || reset! < now {
+            b["resetAt"] = nil
+            if now - (num(b["updated"]) ?? 0) > 86_400_000 { b["pct"] = nil } else if reset != nil { b["pct"] = 0 }
+        }
         return b
     }
 }
@@ -135,7 +140,8 @@ var sharedDir: URL? {
 func readShared(_ name: String) -> [[String: Any]] {
     guard let u = sharedDir?.appendingPathComponent(name + ".json"), let d = try? Data(contentsOf: u),
           let a = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { return [] }
-    return a
+    // a reset before the measurement is impossible: old builds stamped stale Codex data as fresh
+    return a.filter { (num($0["resetAt"]) ?? .infinity) > (num($0["updated"]) ?? 0) }
 }
 
 /// Use whichever is newer – this Mac's data or the shared copy – and publish ours when it is newer.
@@ -165,20 +171,19 @@ func claudeStatus(_ msg: String) {
 }
 
 /// "Dec 14 at 4:30pm (Europe/Prague)" → epoch seconds
+/// "resets Dec 28 at 9:50pm (Europe/Prague)", "resets Jan 1, 2027 at 9am (Europe/Prague)"
 func parseReset(_ text: String) -> Double? {
-    guard let r = text.range(of: #"resets ([A-Z][a-z]{2} \d{1,2})(?: at (\d{1,2}(?::\d{2})?[ap]m))?(?: \(([^)]+)\))?"#, options: .regularExpression) else { return nil }
-    let m = String(text[r])
-    let parts = try! NSRegularExpression(pattern: #"resets ([A-Z][a-z]{2} \d{1,2})(?: at (\d{1,2}(?::\d{2})?[ap]m))?(?: \(([^)]+)\))?"#)
-    guard let g = parts.firstMatch(in: m, range: NSRange(m.startIndex..., in: m)) else { return nil }
-    func grp(_ i: Int) -> String? { Range(g.range(at: i), in: m).map { String(m[$0]) } }
-    let tz = grp(3).flatMap(TimeZone.init(identifier:)) ?? .current
+    let re = try! NSRegularExpression(pattern: #"resets ([A-Z][a-z]{2} \d{1,2})(?:, (\d{4}))?(?: at (\d{1,2}(?::\d{2})?[ap]m))?(?: \(([^)]+)\))?"#)
+    guard let g = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) else { return nil }
+    func grp(_ i: Int) -> String? { Range(g.range(at: i), in: text).map { String(text[$0]) } }
+    let tz = grp(4).flatMap(TimeZone.init(identifier:)) ?? .current
     var cal = Calendar(identifier: .gregorian); cal.timeZone = tz
-    let year = cal.component(.year, from: Date())
+    let year = grp(2) ?? String(cal.component(.year, from: Date()))
     let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = tz
-    let time = grp(2) ?? "12:00am"
+    let time = grp(3) ?? "12:00am"
     f.dateFormat = time.contains(":") ? "MMM d yyyy h:mma" : "MMM d yyyy ha"
     guard var d = f.date(from: "\(grp(1)!) \(year) \(time.uppercased())") else { return nil }
-    if d.timeIntervalSinceNow < -86400 * 2 { d = cal.date(byAdding: .year, value: 1, to: d) ?? d }   // over New Year
+    if grp(2) == nil, d.timeIntervalSinceNow < -86400 * 2 { d = cal.date(byAdding: .year, value: 1, to: d) ?? d }   // over New Year
     return d.timeIntervalSince1970
 }
 
@@ -187,7 +192,8 @@ func fetchClaudeUsage() -> [[String: Any]]? {
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let p = Process(), out = Pipe()
     p.executableURL = URL(fileURLWithPath: "/bin/zsh")
-    p.arguments = ["-lc", "claude -p /usage"]          // login shell: the user's PATH finds claude
+    // Started by macOS we do not get the PATH from .zshrc, so add the usual install locations.
+    p.arguments = ["-lc", #"PATH="$PATH:$HOME/.local/bin:$HOME/.claude/local:/opt/homebrew/bin:/usr/local/bin"; claude -p /usage"#]
     p.currentDirectoryURL = dir
     p.standardOutput = out; p.standardError = Pipe(); p.standardInput = FileHandle.nullDevice
     guard (try? p.run()) != nil else { claudeStatus("cannot start zsh"); return nil }
@@ -218,6 +224,7 @@ func claudeLocal() -> [[String: Any]] {
     if Date().timeIntervalSince(lastClaudeAPI) >= claudeAPIInterval {
         lastClaudeAPI = Date()
         if let b = fetchClaudeUsage() { apiClaude = b }
+        else { lastClaudeAPI = Date().addingTimeInterval(300 - claudeAPIInterval) }   // failed: retry in 5 minutes
     }
     let file = claudeBars()
     return newest(apiClaude) > newest(file) ? apiClaude : file
@@ -248,33 +255,46 @@ func findKey(_ k: String, in obj: Any) -> [String: Any]? {
     return nil
 }
 
+struct CodexReading { let time: Double; let bars: [[String: Any]] }
+var codexCache: [String: (mod: Date, reading: CodexReading?)] = [:]
+
+/// The last real limits recorded in one Codex session file, with the time Codex recorded them.
+func codexReading(_ u: URL) -> CodexReading? {
+    guard let h = try? FileHandle(forReadingFrom: u) else { return nil }
+    defer { try? h.close() }
+    let end = h.seekToEndOfFile()
+    h.seek(toFileOffset: end > 2_000_000 ? end - 2_000_000 : 0)
+    let text = String(decoding: h.readDataToEndOfFile(), as: UTF8.self)
+    for line in text.split(separator: "\n").reversed() where line.contains("\"rate_limits\"") {
+        guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              let time = epoch(obj["timestamp"]), let rl = findKey("rate_limits", in: obj) else { continue }
+        let p = rl["primary"] as? [String: Any] ?? [:], s = rl["secondary"] as? [String: Any] ?? [:]
+        guard num(p["used_percent"]) != nil || num(s["used_percent"]) != nil else { continue }   // e.g. "premium" has no windows
+        return CodexReading(time: time, bars: [
+            bar("codex-5h", pct: num(p["used_percent"]), reset: epoch(p["resets_at"]), updated: time),
+            bar("codex-7d", pct: num(s["used_percent"]), reset: epoch(s["resets_at"]), updated: time),
+        ])
+    }
+    return nil
+}
+
+/// Newest reading by recorded time. The file date is not enough: Codex also touches old sessions.
 func codexBars() -> [[String: Any]] {
-    let empty: [[String: Any]] = [["id": "codex-5h"], ["id": "codex-7d"]]
     let base = home.appendingPathComponent(".codex/sessions")
     let weekAgo = Date().addingTimeInterval(-8 * 86400)
-    guard let en = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.contentModificationDateKey]) else { return empty }
     var files: [(URL, Date)] = []
-    for case let u as URL in en where u.pathExtension == "jsonl" {
-        if let d = try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, d > weekAgo { files.append((u, d)) }
-    }
-    for (u, mod) in files.sorted(by: { $0.1 > $1.1 }).prefix(10) {
-        guard let h = try? FileHandle(forReadingFrom: u) else { continue }
-        let end = h.seekToEndOfFile()
-        h.seek(toFileOffset: end > 2_000_000 ? end - 2_000_000 : 0)
-        let text = String(decoding: h.readDataToEndOfFile(), as: UTF8.self)
-        try? h.close()
-        for line in text.split(separator: "\n").reversed() where line.contains("\"rate_limits\"") {
-            guard let obj = try? JSONSerialization.jsonObject(with: Data(line.utf8)),
-                  let rl = findKey("rate_limits", in: obj) else { continue }
-            let p = rl["primary"] as? [String: Any] ?? [:], s = rl["secondary"] as? [String: Any] ?? [:]
-            let upd = mod.timeIntervalSince1970
-            return [
-                bar("codex-5h", pct: num(p["used_percent"]), reset: epoch(p["resets_at"]), updated: upd),
-                bar("codex-7d", pct: num(s["used_percent"]), reset: epoch(s["resets_at"]), updated: upd),
-            ]
+    if let en = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.contentModificationDateKey]) {
+        for case let u as URL in en where u.pathExtension == "jsonl" {
+            if let d = try? u.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, d > weekAgo { files.append((u, d)) }
         }
     }
-    return empty
+    var best: CodexReading?
+    for (u, mod) in files.sorted(by: { $0.1 > $1.1 }) {
+        if let b = best, mod.timeIntervalSince1970 < b.time { break }   // the rest cannot be newer
+        if codexCache[u.path]?.mod != mod { codexCache[u.path] = (mod, codexReading(u)) }
+        if let r = codexCache[u.path]?.reading, r.time > (best?.time ?? 0) { best = r }
+    }
+    return best?.bars ?? [["id": "codex-5h"], ["id": "codex-7d"]]
 }
 
 // MARK: Claude Code connection

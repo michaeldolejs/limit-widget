@@ -9,12 +9,16 @@ cd "$(dirname "$0")"
 VERSION="${RELEASE_VERSION:-1.0}"
 DIST="$(cd .. && pwd)/dist"
 [[ -n "$RELEASE_VERSION" ]] && DIST="$(cd .. && pwd)/release" && rm -rf "$DIST" && mkdir -p "$DIST"
-APP="$DIST/Limit Meter.app"
+# Build and sign outside Dropbox: it adds file attributes while syncing, which breaks codesign.
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+APP="$WORK/Limit Meter.app"
 BUILD=$(date +%Y%m%d%H%M%S)
 TMP=$(mktemp -d)
 
-swiftc -O -target arm64-apple-macos13  main.swift ReleaseCheck.swift -o "$TMP/arm64"
-swiftc -O -target x86_64-apple-macos13 main.swift ReleaseCheck.swift -o "$TMP/x86_64"
+swiftc -O -target arm64-apple-macos13  main.swift ReleaseCheck.swift -o "$TMP/arm64" & ARM=$!
+swiftc -O -target x86_64-apple-macos13 main.swift ReleaseCheck.swift -o "$TMP/x86_64" & X86=$!
+wait $ARM; wait $X86
 
 rm -rf "$APP" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 lipo -create "$TMP/arm64" "$TMP/x86_64" -output "$APP/Contents/MacOS/LimitMeter"
@@ -85,6 +89,8 @@ if [[ -n "$RELEASE_VERSION" ]]; then
   echo "Done: $DIST/Limit-Meter-$VERSION.dmg"
   exit 0
 fi
+mkdir -p "$DIST"
+rm -rf "$DIST/Limit Meter.app" && ditto "$APP" "$DIST/Limit Meter.app"
 cp Install.command "$DIST/" && chmod +x "$DIST/Install.command"
 # transition: older installed builds on other Macs still look for the old installer name
 cp Install.command "$DIST/Nainstalovat.command" && chmod +x "$DIST/Nainstalovat.command"
