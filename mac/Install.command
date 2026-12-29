@@ -8,7 +8,7 @@ pkill -x LimitMeter 2>/dev/null; sleep 0.5
 mkdir -p "$HOME/Applications"
 rm -rf "$DEST"
 ditto --norsrc --noextattr "$SRC/Limit Meter.app" "$DEST"
-xattr -cr "$DEST"                          # strip Dropbox / download attributes
+xattr -cr "$DEST"                          # strip sync / download attributes
 codesign --force --sign - --entitlements /dev/stdin "$DEST/Contents/PlugIns/LimitWidget.appex" 2>/dev/null <<'ENT'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

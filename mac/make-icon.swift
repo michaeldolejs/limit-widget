@@ -56,4 +56,4 @@ p.arguments = ["-c", "icns", set.path, "-o", dir.appendingPathComponent("AppIcon
 try! p.run(); p.waitUntilExit()
 try? FileManager.default.copyItem(at: set.appendingPathComponent("icon_512x512@2x.png"), to: dir.appendingPathComponent("AppIcon-preview.png"))
 try? FileManager.default.removeItem(at: set)
-print("AppIcon.icns hotovo")
+print("AppIcon.icns done")

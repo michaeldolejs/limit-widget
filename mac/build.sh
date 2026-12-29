@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds a universal (Apple Silicon + Intel) "Limit Meter.app" into ../dist
 # and installs it on this Mac. Other Macs: double-click dist/Install.command once;
-# after that they update themselves whenever a new build lands in dist (e.g. via Dropbox).
+# after that they update themselves whenever a new build lands in dist.
 # Release mode (GitHub Actions): RELEASE_VERSION=1.2 GITHUB_REPO=owner/repo ./build.sh
 #   builds into ../release and packs ../release/Limit-Meter-<version>.dmg; installs nothing.
 set -e
@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 VERSION="${RELEASE_VERSION:-1.0}"
 DIST="$(cd .. && pwd)/dist"
 [[ -n "$RELEASE_VERSION" ]] && DIST="$(cd .. && pwd)/release" && rm -rf "$DIST" && mkdir -p "$DIST"
-# Build and sign outside Dropbox: it adds file attributes while syncing, which breaks codesign.
+# Build and sign outside synced folders: syncing adds file attributes, which breaks codesign.
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/Limit Meter.app"
@@ -74,7 +74,7 @@ cat > "$APPEX/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 if [[ -n "$RELEASE_VERSION" ]]; then
-  # A downloaded copy checks GitHub for new versions instead of Dropbox.
+  # A downloaded copy checks GitHub for new versions instead of the build folder.
   /usr/libexec/PlistBuddy -c "Add :GitHubRepo string ${GITHUB_REPO:-michaeldolejs/limit-widget}" "$APP/Contents/Info.plist"
 fi
 xattr -cr "$APP"

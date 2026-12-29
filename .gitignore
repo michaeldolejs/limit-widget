@@ -1,6 +1,6 @@
 .DS_Store
 
-# Build output — distributed via Dropbox, not git
+# Build output — not kept in git
 dist/
 
 # Live usage state written by the app

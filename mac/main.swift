@@ -111,13 +111,13 @@ func antigravityBars() -> [[String: Any]] {
     return empty
 }
 
-// MARK: sharing between Macs (Dropbox)
+// MARK: shared build folder
 // The installer records where the shared build lives (…/Limit-widget/dist);
 // limits are shared next to it in …/Limit-widget/shared, newest wins.
 
 /// Folder with the shared build (…/Limit-widget/dist). Found even when the installer never ran on this Mac.
 func sourcePath() -> String? {
-    if ReleaseCheck.repo != nil { return nil }   // a copy from GitHub Releases updates through GitHub, not Dropbox
+    if ReleaseCheck.repo != nil { return nil }   // a copy from GitHub Releases updates through GitHub, not the build folder
     let fm = FileManager.default, d = UserDefaults.standard
     func ok(_ p: String) -> Bool { fm.fileExists(atPath: p + "/Limit Meter.app") }
     if let s = d.string(forKey: "limit-meter-source"), ok(s) { return s }
@@ -312,7 +312,7 @@ func claudeConnected() -> Bool {
     ((readSettings()["statusLine"] as? [String: Any])?["command"] as? String) == statuslineCommand
 }
 
-// MARK: self-update (the installer remembers where the shared build lives, e.g. in Dropbox)
+// MARK: self-update (the installer remembers where the shared build lives)
 
 func buildNumber(_ b: Bundle?) -> Int { Int(b?.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0 }
 
@@ -447,7 +447,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.pending = false; self.refresh() }
     }
 
-    /// If the shared build (e.g. in Dropbox) is newer, reinstall it and restart.
+    /// If the shared build is newer, reinstall it and restart.
     func checkForUpdate() {
         guard let src = sourcePath() else { return }
         let srcApp = Bundle(path: src + "/Limit Meter.app")
