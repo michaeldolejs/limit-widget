@@ -28,3 +28,7 @@ zsh mac/build.sh
 This builds a universal `Limit Meter.app` into `dist/` and installs it into `~/Applications`. On another Mac, double-click `dist/Install.command` once. After that, the app updates itself whenever a newer build appears in `dist/`.
 
 To feed in Claude Code's limits, choose **Connect Claude Code…** from the widget's menu. It adds a status line that saves the limits for the widget.
+
+## Contact
+
+Questions or problems: [michael.dolejs@me.com](mailto:michael.dolejs@me.com)
